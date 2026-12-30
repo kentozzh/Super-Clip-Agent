@@ -1,8 +1,8 @@
-# Super Clip 1.1.3
+# Super Clip Agent
 
 English | [Simplified Chinese](README-zh.md)
 
-Super Clip is a desktop editor for short drama series. Select a folder of numbered episodes or request a download by title, then describe the edit in Chinese. The app previews the plan and saves verified MP4 files on your computer.
+Super Clip Agent is a desktop editor for short drama series. Select a folder of numbered episodes or request a download by title, then describe the edit in Chinese. The app previews the plan and saves verified MP4 files on your computer.
 
 **Already have the desktop ZIP?** Follow the [quick start](#quick-start) and try the [five-episode example](#worked-example). **Working from source?** Start with the [offline tests](#development). This repository distributes source code. The desktop runtime, model weights and release ZIPs are separate.
 
