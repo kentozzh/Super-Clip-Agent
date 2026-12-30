@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="用自然语言下载短剧、生成混剪和高光并保存到本地。">
+<title>Super Clip</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="mark.svg">
+<script defer src="app.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 5v5h5M3.4 10a9 9 0 1 1 .6 6M12 7v5l3 2"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2 18V6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10h20"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="m9 4 1-2h4l1 2 2 1 2 .1 2.2 3.6-1.3 2v2.6l1.3 2-2.2 3.6L17 19l-2 1-1 2h-4l-1-2-2-1-2-.1-2.2-3.6 1.3-2v-2.6l-1.3-2L5 5.1 7 5Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+<symbol id="corner" viewBox="0 0 24 24"><path d="M6 18 18 6H7M18 6v11"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3Z"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="chip" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+</defs></svg>
+<header>
+<div class="brand"><img src="mark.svg" alt="" width="34" height="34">Super Clip</div>
+<nav aria-label="工作台">
+<button id="new" hidden><svg><use href="#plus"/></svg>新会话</button>
+<button id="past" aria-label="会话记录"><svg><use href="#history"/></svg><span>会话记录</span></button>
+<button id="library" aria-label="我的成片"><svg><use href="#film"/></svg><span>我的成片</span></button>
+<button id="setup" aria-label="设置" title="设置"><svg><use href="#settings"/></svg></button>
+</nav>
+</header>
+<main>
+<section class="intro">
+<img src="mark.svg" width="70" height="70" alt="">
+<h1>今天想剪哪部短剧？</h1>
+<p>告诉我剧名和剪辑需求，我会下载原片、剪辑并保存到本地。</p>
+</section>
+<section id="thread" hidden aria-label="当前会话" aria-live="polite"></section>
+<section id="composer" aria-label="剪辑需求">
+<textarea id="prompt" aria-label="输入剪辑需求" placeholder="例如，下载《剧名》的前 10 集，剪出 3 条独立高光…" rows="3" maxlength="3000"></textarea>
+<div class="bar">
+<button id="attach" title="选择一部剧的分集目录"><svg><use href="#plus"/></svg><span>本地素材</span></button>
+<button id="model" title="配置调度模型"><svg><use href="#chip"/></svg><span>qwen-plus</span><svg><use href="#down"/></svg></button>
+<button class="primary" id="send" aria-label="发送需求" title="发送需求"><svg><use href="#up"/></svg></button>
+</div>
+</section>
+<p role="alert" id="error" hidden></p>
+<section class="presets" aria-label="剪辑模板">
+<button data-preset="下载《》的前 10 集，跨集混剪 3 条">
+<strong>跨集混剪<svg><use href="#corner"/></svg></strong><span>串联多集的精彩片段</span>
+<span class="track mix" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></span></button>
+<button data-preset="下载《》的前 10 集，剪出 3 条独立高光">
+<strong>独立高光<svg><use href="#corner"/></svg></strong><span>提取能独立成片的高光</span>
+<span class="track highlight" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></span></button>
+<button data-preset="下载《》的前 10 集，制作 3 条高光接原片">
+<strong>高光接原片<svg><use href="#corner"/></svg></strong><span>用高光开场，再接完整分集</span>
+<span class="track prefix" aria-hidden="true"><i></i><i></i><i></i><b></b></span></button>
+</section>
+<noscript>请通过 Super Clip 桌面应用打开此工作台。</noscript>
+</main>
+<footer>按 Enter 发送，Shift + Enter 换行</footer>
+<dialog id="panel">
+<div class="bar"><h2 id="heading"></h2><button id="close" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
+<div id="content"></div>
+<p role="alert" id="notice"></p>
+</dialog>
+</body></html>

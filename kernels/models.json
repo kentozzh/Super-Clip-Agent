@@ -1,0 +1,150 @@
+{
+  "snapshot": {
+    "config": {
+      "config_version": 2,
+      "providers": {
+        "local_asr": {
+          "type": "faster_whisper",
+          "api_key_env": null,
+          "base_url": null,
+          "request_timeout_s": 300,
+          "upload_timeout_s": 120,
+          "max_retries": 0,
+          "max_concurrency": 1
+        },
+        "bailian_main": {
+          "type": "bailian",
+          "api_key_env": "DASHSCOPE_API_KEY",
+          "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+          "request_timeout_s": 180,
+          "upload_timeout_s": 120,
+          "max_retries": 1,
+          "max_concurrency": 2
+        }
+      },
+      "profiles": {
+        "asr_default": {
+          "provider": "local_asr",
+          "model": "base.en",
+          "options": {
+            "model_path": ".cache\\models\\faster-whisper-base.en",
+            "device": "cpu",
+            "device_index": 0,
+            "compute_type": "int8",
+            "cpu_threads": 4,
+            "beam_size": 5,
+            "language": "en",
+            "word_timestamps": true
+          }
+        },
+        "asr_gpu": {
+          "provider": "local_asr",
+          "model": "base.en",
+          "options": {
+            "model_path": ".cache\\models\\faster-whisper-base.en",
+            "device": "cuda",
+            "device_index": 0,
+            "compute_type": "float16",
+            "cpu_threads": 4,
+            "beam_size": 5,
+            "language": "en",
+            "word_timestamps": true
+          }
+        },
+        "video_default": {
+          "provider": "bailian_main",
+          "model": "qwen3.8-omni-flash",
+          "options": {
+            "reasoning_effort": "none",
+            "max_output_tokens": 8192,
+            "max_inline_bytes": 9000000,
+            "video_max_long_edge": 640
+          }
+        },
+        "video_budget": {
+          "provider": "bailian_main",
+          "model": "qwen3.7-flash",
+          "options": {
+            "reasoning_effort": "none",
+            "max_output_tokens": 2048,
+            "max_inline_bytes": 9000000,
+            "video_max_long_edge": 640,
+            "video_fps": 1.0,
+            "target_input_tokens": 24000
+          }
+        },
+        "linker_default": {
+          "provider": "bailian_main",
+          "model": "qwen3.8-omni-flash",
+          "options": {
+            "reasoning_effort": "none",
+            "max_output_tokens": 8192,
+            "max_inline_bytes": 9000000,
+            "video_max_long_edge": 640
+          }
+        },
+        "editor_default": {
+          "provider": "bailian_main",
+          "model": "qwen3.8-omni-flash",
+          "options": {
+            "reasoning_effort": "none",
+            "max_output_tokens": 8192,
+            "max_inline_bytes": 9000000,
+            "video_max_long_edge": 640
+          }
+        },
+        "reviewer_default": {
+          "provider": "bailian_main",
+          "model": "qwen3.8-omni-flash",
+          "options": {
+            "reasoning_effort": "none",
+            "max_output_tokens": 8192,
+            "max_inline_bytes": 9000000,
+            "video_max_long_edge": 640
+          }
+        }
+      },
+      "roles": {
+        "asr": "asr_gpu",
+        "episode_understanding": "video_budget",
+        "arc_linking": "linker_default",
+        "edit_planning": "editor_default",
+        "clip_review": "reviewer_default"
+      },
+      "execution": {
+        "job_timeout_s": 1800,
+        "max_source_duration_s": 600,
+        "max_active_jobs": 2,
+        "max_encode_jobs": 1
+      },
+      "budgets": {
+        "asr": 6,
+        "understanding": 6,
+        "arc_linking": 1,
+        "planning": 2,
+        "review": 2,
+        "renders": 2,
+        "recovery_rounds": 1
+      },
+      "output": {
+        "min_duration_ms": 120000,
+        "max_duration_ms": 179000,
+        "preferred_duration_ms": [
+          135000,
+          165000
+        ],
+        "max_candidates": 3,
+        "max_segments": 8,
+        "max_long_edge": 1920,
+        "subtitle_mode": "sidecar",
+        "video_encoder": "h264_nvenc",
+        "editing_strategy": "enhanced"
+      }
+    },
+    "sha256": "a47ed7e5f136dfa55c8d15e34d00e8a042ae9e606d60aab26c66b0741eace6a1"
+  },
+  "models": {
+    "model": "qwen3.8-omni-flash",
+    "review_model": "qwen3.8-omni-flash"
+  }
+}

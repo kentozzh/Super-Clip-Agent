@@ -1,0 +1,260 @@
+diff --git a/workbench/prefix.py b/workbench/prefix.py
+--- a/workbench/prefix.py
++++ b/workbench/prefix.py
+@@ -9,6 +9,20 @@
+ from uuid import uuid4
+ 
+ from .intake import checksum
++
++OPENING_MS = 15_000
++
++
++class _OpeningOverlap(Exception):
++    """Reject this nomination without treating it as a model/service failure."""
++
++
++def touches_opening(timeline, start):
++    # A prefix is followed by its first source episode, not always episode 1.
++    for track in timeline.tracks:
++        if track.start <= start < track.end:
++            return start - track.start < OPENING_MS
++    raise ValueError("Prefix starts outside its source episode")
+ 
+ 
+ def relay_batch(home, side, batch_id):
+@@ -153,7 +167,7 @@
+         return False
+ 
+ 
+-def install(module, home, *, pipeline=False):
++def install(module, home, *, pipeline=False, background=True):
+     """Adapt only the dedicated workbench process, preserving native stage ownership."""
+     if pipeline:
+         from .resources import snapshot
+@@ -179,7 +193,7 @@
+         prior = None
+ 
+         def select(self, evidence, directory):
+-            if not self.queue.enabled or not allowed(home, self.job):
++            if not background or not self.queue.enabled or not allowed(home, self.job):
+                 return super().select(evidence, directory)
+             start = self.queue.start
+             late = (pipeline and set(self.job.variants) == {"highlight", "prefixed"}
+@@ -214,11 +228,38 @@
+                 finally:
+                     self.queue.start = start
+ 
++        def inspect(self, candidate, edit, *args, **kwargs):
++            # Alignment, dialogue restoration and repairs may all move the in-point.
++            # Check the actual cut before accepting even a cached review.
++            if "prefixed" in self.job.variants and touches_opening(self.timeline, edit.spans[0].start_ms):
++                raise _OpeningOverlap
++            return super().inspect(candidate, edit, *args, **kwargs)
++
++        def _decision(self):
++            decision = super()._decision()
++            if decision and "prefixed" in self.job.variants:
++                for pick in decision.highlights:
++                    if touches_opening(self.timeline, (pick.spans or [pick])[0].start_ms):
++                        return None
++            return decision
++
++        def publish(self, results):
++            if "prefixed" in self.job.variants:
++                for row in results["highlights"]:
++                    start = (row.get("spans") or [row])[0]["start_ms"]
++                    if touches_opening(self.timeline, start):
++                        raise ValueError("高光与起始集开场重叠，无法发布接原片版")
++                self.timings["prefix_guard_ms"] = OPENING_MS
++            return super().publish(results)
++
+         def _screen_pick(self, candidate, evidence, directory, chosen, *args, **kwargs):
+             self.prior = chosen[-1] if chosen else None
+             self.finished = Event()
+             try:
+                 return super()._screen_pick(candidate, evidence, directory, chosen, *args, **kwargs)
++            except _OpeningOverlap:
++                self.timings["opening_skips"] = self.timings.get("opening_skips", 0) + 1
++                return None
+             finally:
+                 self.finished.set()
+ 
+diff --git a/workbench/worker.py b/workbench/worker.py
+--- a/workbench/worker.py
++++ b/workbench/worker.py
+@@ -44,10 +44,13 @@
+         from clipper import web
+ 
+         install_b(web, home)
+-        if REVIEW and home.name == "desk-v1" and not policy:
+-            from clipper import batch
+-            from .prefix import install
+-            install(batch, home, pipeline="B02" in flags)
++        from clipper import batch
++        from .prefix import OPENING_MS, install
++        # The native store keys submissions on the CLIPPER_* configuration.
++        # Do not return a pre-guard batch when the desk requests a fresh cut.
++        os.environ["CLIPPER_PREFIX_GUARD_MS"] = str(OPENING_MS)
++        background = REVIEW and home.name == "desk-v1" and not policy
++        install(batch, home, pipeline=background and "B02" in flags, background=background)
+     app, store, match = adapter.build(side, home, quota) if quota else adapter.build(side, home)
+     if side == "a":
+         install_a(store, home)
+diff --git a/workbench/batch_history.py b/workbench/batch_history.py
+--- a/workbench/batch_history.py
++++ b/workbench/batch_history.py
+@@ -13,6 +13,7 @@
+ from .intake import checksum, stamp
+ from .output import directory, output_root
+ from .progress import metrics
++from .prefix import OPENING_MS
+ 
+ _RULE = {"mix": "enhanced-1", "highlights": "highlights-1"}
+ _SIDE = {"mix": "a", "highlights": "b"}
+@@ -279,6 +280,10 @@
+         try:
+             if isinstance(a["live"], str):
+                 a["live"] = json.loads(a["live"])
++            # Older receipts prove delivery but not separation from the episode opening.
++            if ("prefixed" in unit.get("variants", ())
++                    and a["live"].get("timings", {}).get("prefix_guard_ms") != OPENING_MS):
++                continue
+             result = _delivery(a, unit, names, archives)
+             if "metrics" not in a:
+                 a["metrics"] = metrics(a)
+diff --git a/workbench/tests/test_prefix.py b/workbench/tests/test_prefix.py
+--- a/workbench/tests/test_prefix.py
++++ b/workbench/tests/test_prefix.py
+@@ -21,6 +21,35 @@
+     job.variants = {"prefixed"}
+     job.batch_id = "unknown"
+     assert not allowed(tmp_path, job)
++
++
++@pytest.mark.parametrize("variants,start,accepted", [
++    (["prefixed"], 42, False),
++    (["prefixed"], 100042, False),
++    (["highlight", "prefixed"], 114999, False),
++    (["prefixed"], 115000, True),
++    (["highlight"], 42, True),
++])
++def test_prefix_checks_final_span_against_its_own_episode(tmp_path, variants, start, accepted):
++    from workbench import prefix
++    cut = SimpleNamespace(start_ms=start, end_ms=start + 8000)
++
++    class Batch:
++        def _screen_pick(self, candidate, evidence, directory, chosen):
++            return self.inspect(candidate, SimpleNamespace(spans=[cut]),
++                                directory, evidence)
++        def inspect(self, *args, **kwargs):
++            return "reviewed"
++
++    module = SimpleNamespace(Batch=Batch)
++    prefix.install(module, tmp_path)
++    batch = module.Batch()
++    batch.job = SimpleNamespace(variants=variants)
++    batch.timings = {}
++    batch.timeline = SimpleNamespace(tracks=[SimpleNamespace(start=0, end=100000),
++                                             SimpleNamespace(start=100000, end=200000)])
++    result = batch._screen_pick(None, None, tmp_path, [])
++    assert result == ("reviewed" if accepted else None)
+ 
+ 
+ @pytest.mark.parametrize("side", ["a", "b"])
+diff --git a/workbench/tests/test_batch_history.py b/workbench/tests/test_batch_history.py
+--- a/workbench/tests/test_batch_history.py
++++ b/workbench/tests/test_batch_history.py
+@@ -32,7 +32,7 @@
+     return dict(sealed("renamed"), device="cpu", bindings=dict(a="cpu-a", b="cpu-b"))
+ 
+ 
+-def web(home, unit=MIX, *, active=False, job="job", device="gpu"):
++def web(home, unit=MIX, *, active=False, job="job", device="gpu", guarded=True):
+     db = Ledger(home)
+     plan = sealed()
+     key = db.add(plan)
+@@ -51,6 +51,7 @@
+                               download_url=f"/jobs/{job}/artifacts/clip.mp4")])
+     else:
+         raw = dict(id=job, job_id=job, first_index=1, sources=[e["name"] for e in plan["episodes"]],
++                   timings={"prefix_guard_ms": 15000} if guarded else {},
+                    highlight_count=unit["target"], variants=unit["variants"], state="completed",
+                    highlights=[dict(rank=i, outputs={
+                        v: dict(state="ready", download_path=f"/episodes/{job}/outputs/{i}/{v}")
+@@ -89,6 +90,12 @@
+     assert gpu.file.read_bytes() == before
+     gpu.file.write_bytes(b"broken")
+     assert history.find_work(homes, plan, MIX)["action"] == "conflict"
++
++
++def test_old_unguarded_prefix_is_not_reused(homes):
++    web(homes["gpu"], BOTH, guarded=False)
++    assert history.find_work(homes, request_plan(), BOTH)["action"] == "produce"
++    assert history.find_work(homes, request_plan(), dict(BOTH, variants=["highlight"]))["action"] == "reuse"
+ 
+ 
+ def test_highlight_target_and_variants(homes):
+diff --git a/workbench/tests/test_batch_outputs.py b/workbench/tests/test_batch_outputs.py
+--- a/workbench/tests/test_batch_outputs.py
++++ b/workbench/tests/test_batch_outputs.py
+@@ -116,6 +116,8 @@
+ def high_films(c, op, reply):
+     from hashlib import sha256
+ 
++    from workbench.prefix import OPENING_MS
++    reply.setdefault("timings", {})["prefix_guard_ms"] = OPENING_MS
+     job = reply["job_id"]
+     outputs = {}
+     home = c.db.root
+@@ -126,10 +128,10 @@
+         con.execute("CREATE TABLE episodes(id,batch_id)")
+         con.execute("CREATE TABLE checkpoints(job_id,stage,payload)")
+         con.execute("INSERT INTO episodes VALUES(?,?)", (job, reply["id"]))
+-        layout = dict(ends=[1000*n for n in range(1, 16)], tracks=[dict(number=1, start=0, end=1000)])
++        layout = dict(ends=[20000*n for n in range(1, 16)], tracks=[dict(number=1, start=0, end=20000)])
+         digest = sha256(json.dumps(layout, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+         ctx = dict(inputs=[], layout=digest)
+-        pick = dict(start_ms=0, end_ms=900, quality_score=91)
++        pick = dict(start_ms=16000, end_ms=16900, quality_score=91)
+         for stage, data in (("merge", layout), ("decision", dict(highlights=[pick]))):
+             record = dict(state="ready", context=ctx, data=data)
+             con.execute("INSERT INTO checkpoints VALUES(?,?,?)", (job, stage, json.dumps(record)))
+diff --git a/workbench/tests/test_batch_report.py b/workbench/tests/test_batch_report.py
+--- a/workbench/tests/test_batch_report.py
++++ b/workbench/tests/test_batch_report.py
+@@ -120,7 +120,7 @@
+     _, last = reserve(c, producer, 153)
+     reply = replies["/batches/" + last["origin"]["batch"]]
+     high_films(c, last, reply)
+-    reply.update(price("0.65", 4))
++    reply["timings"].update(price("0.65", 4)["timings"])
+     c.step(170)
+     for t in (producer, sub):
+         assert verify_outputs(c, t, 171)["state"] == "completed"
+diff --git a/tests/b/test_optim.py b/tests/b/test_optim.py
+--- a/tests/b/test_optim.py
++++ b/tests/b/test_optim.py
+@@ -321,11 +321,11 @@
+         def blocked_offer(*args):
+             raise RuntimeError("thread unavailable")
+         monkeypatch.setattr(prefix, "offer_pick", blocked_offer)
+-    clips = [(2000, 8000), (12000, 22000)]
++    clips = [(17000, 23000), (27000, 37000)]
+     scenes = [dict(id=f"S{i}", span=dict(start_ms=a, end_ms=b), event=f"event {i}",
+                    evidence=f"visible action {i}") for i, (a, b) in enumerate(clips, 1)]
+-    evidence = Evidence([dict(offset_ms=0, duration_ms=30000, characters=[], dialogue=[], scenes=scenes,
+-                              shots=[dict(start_ms=0, end_ms=30000)])], [Span(0, 30000)])
++    evidence = Evidence([dict(offset_ms=0, duration_ms=45000, characters=[], dialogue=[], scenes=scenes,
++                              shots=[dict(start_ms=0, end_ms=45000)])], [Span(0, 45000)])
+     ranking = Ranking(highlights=[Pick(event_id=f"W0-S{i}", anchor_id=f"W0-S{i}", start_ms=a, end_ms=b)
+                                   for i, (a, b) in enumerate(clips, 1)])
+     reports = []
+@@ -335,7 +335,7 @@
+             prefix.install(module, tmp_path)
+             monkeypatch.setattr(batch, "Batch", module.Batch)
+         worker = _worker(tmp_path / str(opt), ("highlight", "prefixed"), 2)
+-        worker.timeline = _timeline(30000)
++        worker.timeline = _timeline(45000)
+         worker.pacing = worker.refinements = False
+         worker.extra_reviews = 0
+         monkeypatch.setattr(worker, "_aligned_cut", lambda c, *_: (c.span, c.span, 0))

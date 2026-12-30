@@ -1,0 +1,16 @@
+{
+  "catalog": {
+    "table": "demo_catalog",
+    "pk": "catalog_key",
+    "name": "display_name",
+    "total": "part_total",
+    "language": "language_tag"
+  },
+  "parts": {
+    "table": "demo_parts",
+    "parent": "catalog_ref",
+    "position": "part_number",
+    "file": "download_link",
+    "stream": "playlist_link"
+  }
+}
