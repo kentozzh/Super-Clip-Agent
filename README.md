@@ -1,20 +1,19 @@
 # Super Clip 1.1.3
 
-English · [Chinese (简体中文)](README-zh.md)
+English | [Simplified Chinese](README-zh.md)
 
 Super Clip is a desktop editor for short drama series. Select a folder of numbered episodes or request a download by title, then describe the edit in Chinese. The app previews the plan and saves verified MP4 files on your computer.
 
 **Already have the desktop ZIP?** Follow the [quick start](#quick-start) and try the [five-episode example](#worked-example). **Working from source?** Start with the [offline tests](#development). This repository distributes source code. The desktop runtime, model weights and release ZIPs are separate.
 
-<a id="模式和限制"></a>
 ## Features
 
-| Goal | What to request | What you get |
+| Goal | Mode | What you get |
 | --- | --- | --- |
-| Save episodes for later | 仅下载 | Verified episodes from an available source. No editing job runs. |
-| Combine consecutive episodes | 混剪 | One montage per selected group of 2–4 consecutive episodes. |
-| Share a short scene | 独立高光 | A standalone highlight without a full episode attached. |
-| Lead into an episode | 高光接原片 | A highlight followed by the full episode where it starts. The highlight must start at least 15 seconds into that episode. |
+| Save episodes for later | Download only | Verified episodes from an available source. No editing job runs. |
+| Combine consecutive episodes | Montage | One montage per selected group of 2 to 4 consecutive episodes. |
+| Share a short scene | Standalone highlight | A standalone highlight without a full episode attached. |
+| Lead into an episode | Highlight followed by a full episode | A highlight followed by the full episode where it starts. The highlight must start at least 15 seconds into that episode. |
 
 Request both highlight variants to use the same selection for two exports. The preview shows an upper bound. If too few scenes pass review, the batch may deliver fewer files.
 
@@ -25,7 +24,6 @@ Request both highlight variants to use the same selection for two exports. The p
 - Transcription and encoding run locally on the CPU. The speech model targets English dialogue. Windows uses the enhanced montage pipeline with Paddle OCR. macOS uses the original montage pipeline.
 - Keys and passwords entered in the UI last for the current session. The app stores settings, paths, conversation history, download records and job receipts locally. Keep private mappings, credentials and footage out of Git.
 
-<a id="使用"></a>
 ## Quick start
 
 Use a trusted build for your platform. Keep the entire extracted folder together. The bundle includes Electron, Python, FFmpeg, FFprobe, PyMySQL, the download and editing engines, and speech recognition and voice activity detection models.
@@ -33,39 +31,43 @@ Use a trusted build for your platform. Keep the entire extracted folder together
 | Platform | Archive | Launch |
 | --- | --- | --- |
 | Windows x64 | `SuperClip-1.1.3-Windows-x64.zip` | Extract to a short path and run `SuperClip/Super Clip.exe`. Keep `resources` in place. |
-| macOS 14+ · Apple silicon | `SuperClip-1.1.3-macOS-arm64.zip` | Extract with Archive Utility and move `Super Clip.app` to Applications. |
-| macOS 14+ · Intel | `SuperClip-1.1.3-macOS-x64.zip` | Follow the same Mac steps. |
+| macOS 14+ / Apple silicon | `SuperClip-1.1.3-macOS-arm64.zip` | Extract with Archive Utility and move `Super Clip.app` to Applications. |
+| macOS 14+ / Intel | `SuperClip-1.1.3-macOS-x64.zip` | Follow the same Mac steps. |
 
 The Mac build is unsigned and has not been notarized. macOS may block the first launch.
 
-1. Open **设置** (Settings). For the default Bailian planner, leave `qwen-plus` selected and enter a key, or set `DASHSCOPE_API_KEY` before launch. The default endpoint allows the editor to share that key.
-2. Choose writable absolute paths under **本地存储与 YC 片源** if you want to change the defaults. Leave YC blank for local footage. Click **保存设置**.
-3. Reopen Settings and click **检测当前配置**. Look for **下载内核可用** and **CPU 内置剪辑可用** and check that both keys are loaded. **YC 未配置** is fine for local files. This check does not validate a remote login or account balance.
+The current interface is in Chinese. This guide translates the controls into English and identifies them by icon or position.
+
+1. Open **Settings** using the gear icon in the header. For the default Bailian planner, leave `qwen-plus` selected and enter a key, or set `DASHSCOPE_API_KEY` before launch. The default endpoint allows the editor to share that key.
+2. Expand **Local storage and YC source** to change the input and output folders. Use writable absolute paths and leave YC blank for local footage. Click **Save settings**, the primary button at the bottom.
+3. Reopen Settings and click **Check configuration** beside the save button. Verify that the download engine and built-in CPU editor are available and that both keys are loaded. You can ignore the missing YC configuration for local files. This check does not validate a remote login or account balance.
 
 ## Worked example
 
 Turn five local episodes into one highlight followed by its complete starting episode. The following file names are synthetic. Supply your own authorized footage.
 
-1. Put `E001.mp4` through `E005.mp4` in a folder named `Demo`. Click **本地素材** and select that folder.
-2. Send this Chinese request. It asks for one prefixed highlight and excludes downloads, montages and standalone exports.
+1. Put `E001.mp4` through `E005.mp4` in a folder named `Demo`. Click the plus button below the message box and select that folder.
+2. Copy the five-episode prompt from the worked example in the [Chinese guide](README-zh.md) and click the up arrow to send it. Here is its English translation.
 
-   > 只用已选择的本地文件夹中的全部 5 集，制作 1 条高光接原片，用精彩片段开场再接完整起始集，保存到本地。只要高光接原片，不要独立高光或混剪，不要下载。
+   > Use all 5 episodes in the selected folder. Save 1 video that opens with a highlight and then plays the entire episode where the highlight begins. Skip downloads, standalone highlights and montages.
 
-3. Check that the preview lists **高光接原片** only and says **已核对 5 集，最多产出 1 条**. If the scope is wrong, choose **取消计划** and revise the request. Cancellation keeps saved source copies.
-4. To proceed with paid editing, choose **确认费用并制作** and leave the app running. Open **我的成片** and click **定位文件** to find the result.
-5. A successful run produces `高光接原片 01.mp4`. Play through the transition and check that the full episode starts at its beginning, the dialogue stays in sync and the ending is intact. The selected episode depends on the footage.
+3. Check that the preview shows 5 episodes, a maximum of 1 output and only the highlight followed by a full episode. If the scope is wrong, choose **Cancel plan** and revise the request. Cancellation keeps saved source copies.
+4. To proceed with paid editing, choose **Confirm charges and start** and leave the app running. When the job finishes, open **My videos** using the film icon in the header. Click the button beside the filename to reveal the file in its folder.
+5. A successful run produces one file whose name ends in `01.mp4`. Play through the transition and check that the full episode starts at its beginning, the dialogue stays in sync and the ending is intact. The selected episode depends on the footage.
 
-For a download and montage, start a new conversation without an attached folder. Send `下载《完整剧名》前 5 集，制作 1 条混剪` with the actual full title. Check the title, language and episode range before approving any repeat download.
+For a download and montage, start a new conversation without an attached folder. Choose the first preset, enter the full series title and change the request to download the first 5 episodes and make 1 montage. Check the title, language and episode range before approving any repeat download.
 
 ## Input and output
 
-Process one series per request. Use 1–200 consecutive MP4 or MOV episodes with the episode number at the end of each file stem. Montages need at least two episodes. Allow disk space for copies, temporary renders and exports.
+Process one series per request. Use 1 to 200 consecutive MP4 or MOV episodes with the episode number at the end of each file stem. Montages need at least two episodes. Allow disk space for copies, temporary renders and exports.
 
 | Location | Contents |
 | --- | --- |
-| System videos folder → `Super Clip/原片` | Downloads and staged copies of local episodes, grouped by task |
-| System videos folder → `Super Clip/成片` | Final MP4s grouped by series and batch. Each export passes an audio and video decode check. |
-| App user data → `download` and `local-jobs` | Download ledger, plans, working files and receipts |
+| Source folder under `Super Clip` in the system videos folder | Downloads and staged copies of local episodes, grouped by task |
+| Output folder under `Super Clip` in the system videos folder | Final MP4s grouped by series and batch. Each export passes an audio and video decode check. |
+| `download` and `local-jobs` in the app user data directory | Download ledger, plans, working files and receipts |
+
+The default source and output folders have Chinese names. You can see their exact paths in Settings.
 
 The app keeps its own records. For files saved by an older workbench or a separate downloader, select the existing folder to avoid another download. Check unfinished legacy jobs in the original workbench.
 
@@ -75,7 +77,6 @@ The app keeps its own records. For files saved by an older workbench or a separa
 
 The planner also accepts an OpenAI Chat Completions compatible endpoint that returns JSON. Enter its key separately and supply a Bailian editing key. For editing, an explicit key takes precedence, followed by the planner key at the default Bailian endpoint, then `DASHSCOPE_API_KEY`. Initial planner settings can come from `SUPER_CLIP_MODEL` and `SUPER_CLIP_ENDPOINT`.
 
-<a id="yc-本机映射"></a>
 ### Optional YC source
 
 Complete these steps only if you use YC.
@@ -89,11 +90,10 @@ Complete these steps only if you use YC.
 | Symptom | What to do |
 | --- | --- |
 | The folder is rejected | Check for gaps, duplicate numbers and mixed series. Select the folder containing the video files directly. |
-| A previous download is detected | Choose **确认本次重下** only if you want another copy. Otherwise use the existing folder. |
-| The app closes during production | Reopen **会话记录** and choose **核对原批次** when offered. Check receipts and files before starting another paid job. |
+| A previous download is detected | Choose **Confirm repeat download** only if you want another copy. Otherwise use the existing folder. |
+| The app closes during production | Open **Conversation history** using the history icon and choose **Check original batch** when offered. Check receipts and files before starting another paid job. |
 | A batch finishes with missing clips | Review verified files and reported issues. Check disk space and eligible scenes. Replan only what is missing. |
 
-<a id="开发和打包"></a>
 ## Development
 
 From the repository root, use Node.js 22+ with FFmpeg and FFprobe on `PATH`. Run the offline tests before preparing a desktop runtime. They use test doubles and synthetic media and require no model key.
@@ -103,7 +103,7 @@ node --test tests/*.test.cjs
 node --test kernels/download/tests/offline.mjs
 ```
 
-Expect zero failed tests. To launch the desktop app from source, install dependencies with `npm install`. Under `.build/runtime`, prepare the directory for your platform (`win32-x64`, `darwin-arm64` or `darwin-x64`). It needs the bundled Python, native libraries, media tools and models. If you used the assembly script below, copy the contents of `common/.cache/models` into the platform directory’s `.cache/models` for development. Run `npm start` to launch Electron 45.8.3 via `src/main.cjs`.
+Expect zero failed tests. To launch the desktop app from source, install dependencies with `npm install`. Under `.build/runtime`, prepare the directory for your platform (`win32-x64`, `darwin-arm64` or `darwin-x64`). It needs the bundled Python, native libraries, media tools and models. If you used the assembly script below, copy the contents of `common/.cache/models` into the platform directory's `.cache/models` for development. Run `npm start` to launch Electron 45.8.3 via `src/main.cjs`.
 
 ### Building desktop archives
 
@@ -131,4 +131,4 @@ The scripts verify Electron archives and pinned dependencies, stage the runtimes
 
 The project code is licensed under [Apache-2.0](LICENSE). Third-party software, model weights and media remain subject to their respective terms.
 
-Use the repository’s **Issues** tab for bug reports. Include the app version, operating system, CPU architecture, reproduction steps and a sanitized error excerpt. Remove keys, connection details, private paths, source URLs and real footage.
+Use the repository's **Issues** tab for bug reports. Include the app version, operating system, CPU architecture, reproduction steps and a sanitized error excerpt. Remove keys, connection details, private paths, source URLs and real footage.
