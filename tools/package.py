@@ -16,6 +16,13 @@ CACHE = ROOT / '.build'
 VERSION = '45.8.3'
 NAME = 'Super Clip'
 RELEASE = json.loads((ROOT/'package.json').read_text('utf8'))['version']
+DOCS = {
+    'README.md': 'README.md',
+    'README-zh.md': 'README-zh.md',
+    '使用说明.md': 'README-zh.md',
+    'LICENSE': 'LICENSE',
+    'config/yc-schema.example.json': 'config/yc-schema.example.json',
+}
 APP = [ROOT/'package.json', *(ROOT/'src'/(n+'.cjs') for n in ('main','preload','agent','download','local','planner')),
        *(p for p in sorted((ROOT/'kernels').rglob('*')) if p.is_file() and p.suffix in ('.py','.mjs','.js','.json','.md','.webp','.css','.html')
          and not {'tests','.local','.super-clip'} & set(p.parts) and not p.name.lower().endswith(('.local.json','yc-schema.json'))),
@@ -116,8 +123,8 @@ def build(arch):
     with zipfile.ZipFile(target,'a',zipfile.ZIP_DEFLATED,compresslevel=5) as writer:
         for file in APP:
             writer.write(file,appdir+file.relative_to(ROOT).as_posix())
-        writer.write(ROOT/'README.md',prefix+'使用说明.md')
-        writer.write(ROOT/'config/yc-schema.example.json',prefix+'config/yc-schema.example.json')
+        for name, source in DOCS.items():
+            writer.write(ROOT/source, prefix+name)
     with zipfile.ZipFile(target) as z:
         assert z.testzip() is None
         assert appdir+'src/main.cjs' in z.namelist()
@@ -125,7 +132,7 @@ def build(arch):
         if win:
             folder=DIST/RELEASE
             for member in z.infolist():
-                if '/resources/app/' in member.filename or member.filename.endswith(('使用说明.md','yc-schema.example.json')) or not (folder/member.filename).exists() or '--fresh' in sys.argv:
+                if '/resources/app/' in member.filename or member.filename.removeprefix(prefix) in DOCS or not (folder/member.filename).exists() or '--fresh' in sys.argv:
                     z.extract(member,folder)
         else:
             assert z.getinfo(NAME+'.app/Contents/MacOS/Electron').external_attr>>16 & 0o111
